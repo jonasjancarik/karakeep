@@ -50,3 +50,5 @@ Everything in the post body, including text you append there, goes to the config
 ### X previews
 
 When you open an X preview, your browser loads the official X widget with inline photos, videos and quoted posts. If the widget is blocked, the preview displays the text and links returned by X. Media streams from X and is not saved locally. If X is unavailable, the preview shows the matching archived text labeled **Archived copy**. Karakeep does not send your notes to X.
+
+In list view, imported X posts use the archived post text for their description. This also applies to previously saved posts. Karakeep keeps the original page description and uses it when the note has no matching archived text.

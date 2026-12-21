@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 
-import { xArchiveSummaryInput } from "./xArchive.ts";
+import { xArchiveSummaryInput, xListDescription } from "./xArchive.ts";
 
 // Exercise the actual summary expressions without invoking AI or opening the DB.
 const dist = "/app/apps/workers/dist/";
@@ -89,7 +89,10 @@ for (const pattern of [
   );
   assert.equal(files.length, 1, "Missing X preview in " + pattern);
   const source = readFileSync(files[0], "utf8");
-  assert.ok(source.includes(createXPreview.toString()), "Missing X media widget");
+  assert.ok(
+    source.includes(createXPreview.toString()),
+    "Missing X media widget",
+  );
   assert.ok(source.includes(xArchiveSummaryInput.toString()));
   assert.match(
     source,
@@ -132,3 +135,35 @@ assert.ok(
     .includes("https://platform.twitter.com/embed/Tweet.html"),
 );
 console.log("X widget and preview fallback verified");
+
+for (const [pattern, row] of [
+  ["/app/apps/web/.next/static/chunks/x-list-*.js", "e"],
+  [chunks + "ssr/*.js", "a"],
+]) {
+  const files = globSync(pattern).filter((file) =>
+    readFileSync(file, "utf8").includes("/*x-list-description*/"),
+  );
+  assert.equal(files.length, 1, "Missing X list descriptions");
+  const code = readFileSync(files[0], "utf8")
+    .split("/*x-list-description*/")[1]
+    .split("/*end-x-list*/")[0];
+  assert.ok(code.includes(xListDescription.toString()));
+  assert.ok(code.includes(xArchiveSummaryInput.toString()));
+  const render = new Function(row, "return " + code);
+  const content = { url, description: "Login prompt" };
+  assert.equal(render({ note, content }), "Benchmarking OCR tools");
+  assert.equal(render({ note, content: { url } }), "Benchmarking OCR tools");
+  assert.equal(render({ note: "Private", content }), "Login prompt");
+  if (pattern.includes("static/")) {
+    const manifests = globSync(
+      "/app/apps/web/.next/server/app/**/*client-reference-manifest.js",
+    );
+    assert.equal(
+      manifests.filter((p) =>
+        readFileSync(p, "utf8").includes(basename(files[0])),
+      ).length,
+      7,
+    );
+  }
+  console.log("X list descriptions verified", files[0]);
+}

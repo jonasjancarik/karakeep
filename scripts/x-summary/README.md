@@ -1,6 +1,6 @@
 # Upgrading Karakeep with X archive summaries
 
-Read this before changing the Karakeep web image or Compose override. Stock releases can summarize an X sign-in page even when the import note contains the post. Both automatic and manual summaries must use the archived text. The X preview must show the official widget, then fall back to oEmbed text and matching archive notes. Verify a photo and video playback in a browser since widget messages can change independently of Karakeep.
+Read this before changing the Karakeep web image or Compose override. Stock releases can summarize an X sign-in page even when the import note contains the post. Both automatic and manual summaries must use the archived text. List descriptions must prefer matching archive text even when the scraped description is present. Verify both empty and populated source descriptions and keep all seven list manifests in sync. The X preview must show the official widget, then fall back to oEmbed text and matching archive notes. Verify a photo and video playback in a browser since widget messages can change independently of Karakeep.
 
 In the Compose project, the `x-summary` directory contains the build files, the extractor from `packages/shared/xArchive.ts` and a copy of the check and extractor in `guard/`. The Compose override mounts that directory read-only and runs the check before starting Karakeep. Keep the override, including the guard, when upgrading. Bypassing Compose also bypasses this protection.
 

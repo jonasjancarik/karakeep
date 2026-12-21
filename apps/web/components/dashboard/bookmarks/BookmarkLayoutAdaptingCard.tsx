@@ -27,6 +27,7 @@ import {
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 
+import { xArchiveSummaryInput, xListDescription } from "@karakeep/shared/xArchive";
 import type { ZBookmark } from "@karakeep/shared/types/bookmarks";
 import { useBookmarkListContext } from "@karakeep/shared-react/hooks/bookmark-list-context";
 import { useUpdateBookmark } from "@karakeep/shared-react/hooks/bookmarks";
@@ -322,6 +323,13 @@ function ListView({
     cover: "object-cover",
     contain: "object-contain",
   });
+  const description =
+    bookmark.content.type === BookmarkTypes.LINK
+      ? xListDescription(
+          xArchiveSummaryInput(bookmark.content.url, bookmark.note),
+          bookmark.content.description,
+        )
+      : undefined;
   const note = showNotes ? bookmark.note?.trim() : undefined;
 
   return (
@@ -348,6 +356,11 @@ function ListView({
             <div className="line-clamp-2 flex-none shrink-0 overflow-hidden text-ellipsis break-words text-lg">
               {title}
             </div>
+          )}
+          {description && (
+            <p className="truncate text-sm text-muted-foreground max-sm:hidden">
+              {description}
+            </p>
           )}
           {content && <div className="shrink-1 overflow-hidden">{content}</div>}
           {note && <NotePreview note={note} bookmarkId={bookmark.id} />}

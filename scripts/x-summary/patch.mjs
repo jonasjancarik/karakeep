@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 
-import { xArchiveSummaryInput } from "./xArchive.ts";
+import { xArchiveSummaryInput, xListDescription } from "./xArchive.ts";
 
 const extractor = "(" + xArchiveSummaryInput.toString() + ")";
 
@@ -113,6 +113,35 @@ for (const [dir, react, jsx, tweet, bookmark, id, register] of [
     ],
   ]);
   if (dir !== "static/chunks/") continue;
+  fingerprint(pattern, marker, "x-preview", 2);
+}
+
+// The list renderer is shared by the dashboard, lists, search, tags and feeds.
+for (const [dir, row] of [
+  ["static/chunks/", "e"],
+  ["server/chunks/ssr/", "a"],
+]) {
+  const pattern = next + dir + "*.js";
+  const original = row + ".content.description?.trim()";
+  const marker = "/*x-list-description*/";
+  const replacement =
+    marker +
+    "(" +
+    xListDescription.toString() +
+    ")(" +
+    extractor +
+    "(" +
+    row +
+    ".content.url," +
+    row +
+    ".note)," +
+    row +
+    ".content.description)/*end-x-list*/";
+  patch(pattern, original, [[original, replacement]]);
+  if (dir === "static/chunks/") fingerprint(pattern, marker, "x-list", 7);
+}
+
+function fingerprint(pattern, marker, prefix, expected) {
   // Next serves immutable chunks. Give modified bytes a new URL in both routes.
   const file = globSync(pattern).find((path) =>
     readFileSync(path, "utf8").includes(marker),
@@ -121,7 +150,7 @@ for (const [dir, react, jsx, tweet, bookmark, id, register] of [
     .update(readFileSync(file))
     .digest("hex")
     .slice(0, 20);
-  const name = "x-preview-" + hash + ".js";
+  const name = prefix + "-" + hash + ".js";
   let references = 0;
   for (const manifest of globSync(
     next + "server/app/**/*client-reference-manifest.js",
@@ -131,6 +160,7 @@ for (const [dir, react, jsx, tweet, bookmark, id, register] of [
     writeFileSync(manifest, source.replaceAll(basename(file), name));
     references++;
   }
-  if (references !== 2) throw Error("Review preview chunk references");
+  if (references !== expected)
+    throw Error("Review " + prefix + " chunk references");
   renameSync(file, dirname(file) + "/" + name);
 }

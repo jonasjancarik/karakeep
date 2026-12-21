@@ -22,3 +22,50 @@ export function xArchiveSummaryInput(url: string, note?: string | null) {
     ?.trim();
   return body ? "Author: @" + author + "\nContent: " + body : null;
 }
+
+// Older timeline imports include a byline, engagement counts and capture notes.
+// Keep the original note intact and clean only the single-line list excerpt.
+export function xListDescription(
+  archived: string | null,
+  description?: string | null,
+) {
+  const fallback = description?.trim();
+  if (!archived) return fallback;
+  const author = archived.match(/^Author: (@\w+)\nContent: /);
+  if (!author) return fallback;
+  let body = archived.slice(author[0].length);
+  const legacy =
+    /\n\n(?:Text captured from |Media files are not included in this text archive\.)/.test(
+      body,
+    );
+  if (legacy) {
+    const lines = body.split("\n");
+    if (lines[1]?.trim() === author[1]) {
+      lines.splice(0, 2);
+      if (lines[0] === "·") lines.splice(0, 2);
+    } else if (lines[0].endsWith("(" + author[1] + ")")) {
+      lines.shift();
+    }
+    body = lines
+      .join("\n")
+      .split(
+        /\n\n(?:Text captured from |Media files are not included in this text archive\.|Source links:)/,
+      )[0]
+      .split(/\n\d{1,2}:\d{2} [AP]M · /)[0]
+      .replace(/(?:\n[\d,.]+[KMB]?){2,}\s*$/, "")
+      .replace(/^(?:Subscribe|Show translation)\n/, "");
+  }
+  const text = body
+    .split("\n\nLinks shown on X:")[0]
+    .replace(/\n\[Post text truncated in the X timeline\.\]$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (
+    !text ||
+    text.startsWith("[No post text was visible.") ||
+    /^Replying to (@\w+)( and @\w+)*$/.test(text)
+  ) {
+    return fallback || "No post text was archived.";
+  }
+  return text;
+}
