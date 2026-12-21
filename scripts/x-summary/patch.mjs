@@ -164,3 +164,61 @@ function fingerprint(pattern, marker, prefix, expected) {
     throw Error("Review " + prefix + " chunk references");
   renameSync(file, dirname(file) + "/" + name);
 }
+
+import { xThumbnail } from "./xArchive.ts";
+import { resolveXThumbnail } from "./xThumbnail.ts";
+
+const beforeImage =
+  'const imageUrl = meta.image?.startsWith("data:") ? null : meta.image;';
+patch(dist + "crawlerWorker-*.js", beforeImage, [
+  [
+    beforeImage,
+    "if (serverConfig.crawler.downloadBannerImage) meta.image = await (" +
+      resolveXThumbnail.toString() +
+      ")(ctx.url, meta.image, getGlobalBrowser(), abortSignal);\n\t\t" +
+      beforeImage,
+  ],
+]);
+
+// Both private and public lists import shared thumbnail helpers.
+for (const [dir, row, prefix, count] of [
+  ["static/chunks/", "t", "thumbs", 37],
+  ["static/chunks/", "e", "public-thumbs", 1],
+  ["server/chunks/ssr/", "a", "server-thumbs", 0],
+  ["server/chunks/ssr/", "a", "asset-thumbs", 0],
+]) {
+  const pattern = next + dir + "*.js";
+  const marker = "/*x-" + prefix + "*/";
+  const start =
+    prefix === "asset-thumbs"
+      ? "return "
+      : prefix === "server-thumbs"
+        ? "let b="
+        : "";
+  const old =
+    start +
+    row +
+    ".imageAssetId?{assetId:" +
+    row +
+    ".imageAssetId,localAsset:!0}:" +
+    row +
+    ".screenshotAssetId?";
+  patch(pattern, old, [
+    [
+      old,
+      start +
+        marker +
+        "(" +
+        xThumbnail.toString() +
+        ")(" +
+        row +
+        ")??(" +
+        old.slice(start.length),
+    ],
+    [
+      row + ".imageUrl,localAsset:!1}:null",
+      row + ".imageUrl,localAsset:!1}:null)/*end-thumbnail*/",
+    ],
+  ]);
+  if (count) fingerprint(pattern, marker, "x-" + prefix, count);
+}

@@ -1,7 +1,10 @@
 import { BookmarkTypes, ZBookmark, ZBookmarkedLink } from "../types/bookmarks";
+import { xThumbnail } from "../xArchive";
 import { getAssetUrl } from "./assetUtils";
 
 export function getBookmarkLinkAssetIdOrUrl(bookmark: ZBookmarkedLink) {
+  const thumbnail = xThumbnail(bookmark);
+  if (thumbnail) return thumbnail;
   if (bookmark.imageAssetId) {
     return { assetId: bookmark.imageAssetId, localAsset: true as const };
   }

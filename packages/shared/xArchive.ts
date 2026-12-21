@@ -69,3 +69,33 @@ export function xListDescription(
   }
   return text;
 }
+
+// A post screenshot often contains only X's sign-in page. Keep screenshots
+// available as attachments, but never use them as X post thumbnails.
+export function xThumbnail(link: {
+  url: string;
+  imageAssetId?: string | null;
+  imageUrl?: string | null;
+}) {
+  if (
+    !/^https?:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/(?:\w+|i\/web)\/status\/\d+(?:[/?#]|$)/i.test(
+      link.url,
+    )
+  )
+    return null;
+  const generic = link.imageUrl?.startsWith(
+    "https://abs.twimg.com/x-web/assets/og/default-og.",
+  );
+  if (link.imageAssetId && !generic) {
+    return { assetId: link.imageAssetId, localAsset: true as const };
+  }
+  if (link.imageUrl?.startsWith("https://pbs.twimg.com/")) {
+    return { url: link.imageUrl, localAsset: false as const };
+  }
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#14171a"/><path fill="#fff" d="M20 21h17l14 19 16-19h6L54 44l22 31H59L44 54 26 75h-6l21-25zm9 5 33 44h5L34 26z"/></svg>';
+  return {
+    url: "data:image/svg+xml," + encodeURIComponent(svg),
+    localAsset: false as const,
+  };
+}

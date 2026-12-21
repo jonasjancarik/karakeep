@@ -167,3 +167,64 @@ for (const [pattern, row] of [
   }
   console.log("X list descriptions verified", files[0]);
 }
+
+import { xThumbnail } from "./xArchive.ts";
+import { resolveXThumbnail } from "./xThumbnail.ts";
+
+const worker = globSync(dist + "crawlerWorker-*.js").filter((file) =>
+  readFileSync(file, "utf8").includes(resolveXThumbnail.toString()),
+);
+assert.equal(worker.length, 1, "Missing X thumbnail worker");
+const crawler = readFileSync(worker[0], "utf8");
+assert.ok(
+  crawler.includes(")(ctx.url, meta.image, getGlobalBrowser(), abortSignal)"),
+);
+assert.ok(crawler.includes("downloadAndStoreBanner(ctx, meta.image)"));
+assert.ok(
+  crawler.indexOf(resolveXThumbnail.toString()) <
+    crawler.indexOf("downloadAndStoreBanner(ctx, meta.image)"),
+);
+const generic = "https://abs.twimg.com/x-web/assets/og/default-og.example.jpg";
+assert.equal(await resolveXThumbnail(url, generic), null);
+const media = "https://pbs.twimg.com/media/example.jpg";
+assert.equal(await resolveXThumbnail(url, media), media);
+const manifests = globSync(
+  "/app/apps/web/.next/server/app/**/*client-reference-manifest.js",
+);
+for (const [prefix, row, count] of [
+  ["thumbs", "t", 37],
+  ["public-thumbs", "e", 1],
+  ["server-thumbs", "a", 0],
+  ["asset-thumbs", "a", 0],
+]) {
+  const pattern = count
+    ? "/app/apps/web/.next/static/chunks/x-" + prefix + "-*.js"
+    : chunks + "ssr/*.js";
+  const marker = "/*x-" + prefix + "*/";
+  const files = globSync(pattern).filter((file) =>
+    readFileSync(file, "utf8").includes(marker),
+  );
+  assert.equal(files.length, 1, "Missing X thumbnail selector " + prefix);
+  const code = readFileSync(files[0], "utf8")
+    .split(marker)[1]
+    .split("/*end-thumbnail*/")[0];
+  assert.ok(code.includes(xThumbnail.toString()));
+  const pick = new Function(row, "return " + code);
+  const link = { url, screenshotAssetId: "login" };
+  assert.match(pick(link).url, /^data:image\/svg/);
+  assert.match(
+    pick({ ...link, imageAssetId: "generic", imageUrl: generic }).url,
+    /^data:image\/svg/,
+  );
+  assert.equal(pick({ ...link, imageUrl: media }).url, media);
+  assert.equal(pick({ ...link, imageAssetId: "cache" }).assetId, "cache");
+  assert.equal(pick({ ...link, url: "https://example.org" }).assetId, "login");
+  if (count)
+    assert.equal(
+      manifests.filter((p) =>
+        readFileSync(p, "utf8").includes(basename(files[0])),
+      ).length,
+      count,
+    );
+  console.log("X thumbnail verified", files[0]);
+}

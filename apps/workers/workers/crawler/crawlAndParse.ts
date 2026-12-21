@@ -47,6 +47,8 @@ import {
   storePdf,
   storeScreenshot,
 } from "./assetStorage";
+import { getGlobalBrowser } from "./browser";
+import { resolveXThumbnail } from "./xThumbnail";
 import { crawlPage } from "./crawlPage";
 import { runParseSubprocess } from "./parseSubprocess";
 import { redactUrlCredentials, shouldRetryCrawlStatusCode } from "./utils";
@@ -313,6 +315,9 @@ export async function crawlAndParseUrl(
         );
       }
       const meta = resolveMetadata(renderMeta, probeMetadata, renderBlocked);
+      if (serverConfig.crawler.downloadBannerImage) {
+        meta.image = await resolveXThumbnail(url, meta.image, getGlobalBrowser(), abortSignal);
+      }
       const readerViewReasons: ZReaderViewReason[] | null = readerViewAssessment
         ? renderIsChallengePage &&
           !readerViewAssessment.reasons.includes("challenge_page")
