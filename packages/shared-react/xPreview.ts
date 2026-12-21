@@ -76,6 +76,66 @@ export function createXPreview(
     id: string;
   }) {
     const [post, setPost] = React.useState<Post | null>();
+    const frame = React.useRef<HTMLIFrameElement>(null);
+    const [height, setHeight] = React.useState<number | null>(0);
+
+    // Keep the text visible until this particular X frame confirms a render.
+    React.useEffect(() => {
+      const element = frame.current;
+      if (!element || !/^\d+$/.test(id)) return;
+      const widget = new URL("https://platform.twitter.com/embed/Tweet.html");
+      widget.searchParams.set("id", id);
+      widget.searchParams.set("dnt", "true");
+      widget.searchParams.set("lang", "en");
+      widget.searchParams.set(
+        "theme",
+        document.documentElement.classList.contains("dark") ? "dark" : "light",
+      );
+      let rendered = false;
+      let size = 0;
+      const timer = setTimeout(fail, 10000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        window.removeEventListener("message", receive);
+      }
+      function fail() {
+        cleanup();
+        setHeight(null);
+      }
+      function receive(event: MessageEvent) {
+        if (
+          event.origin !== widget.origin ||
+          event.source !== element?.contentWindow
+        )
+          return;
+        const message = event.data?.["twttr.embed"];
+        const params = message?.params?.[0];
+        if (params?.data?.tweet_id !== id) return;
+        switch (message.method) {
+          case "twttr.private.no_results":
+            return fail();
+          case "twttr.private.rendered":
+            rendered = true;
+            break;
+          case "twttr.private.resize":
+            if (Number.isFinite(params.height) && params.height > 0) {
+              size = Math.min(6000, Math.ceil(params.height));
+            }
+            break;
+          default:
+            return;
+        }
+        if (rendered && size) {
+          clearTimeout(timer);
+          setHeight(size);
+        }
+      }
+      window.addEventListener("message", receive);
+      element.src = widget.href;
+      return cleanup;
+    }, [id]);
+
     const archived = extract(url, note)
       ?.split("\nContent: ")
       .slice(1)
@@ -102,7 +162,7 @@ export function createXPreview(
     }, [canonical, id]);
 
     const author = handle && handle !== "web" ? "@" + handle : "X";
-    return h(
+    const text = h(
       "article",
       {
         className: "rounded-xl border p-4",
@@ -133,6 +193,38 @@ export function createXPreview(
           "View on X",
         ),
       ),
+    );
+    return h(
+      "div",
+      {
+        style: {
+          width: "100%",
+          maxWidth: 550,
+          position: "relative",
+          overflow: "hidden",
+        },
+      },
+      height !== null &&
+        h("iframe", {
+          ref: frame,
+          title: "Post on X",
+          sandbox:
+            "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation",
+          referrerPolicy: "no-referrer",
+          tabIndex: height ? 0 : -1,
+          "aria-hidden": !height,
+          allow: "fullscreen; picture-in-picture",
+          style: {
+            display: "block",
+            width: "100%",
+            border: 0,
+            height: height || 550,
+            position: height ? "relative" : "absolute",
+            opacity: height ? 1 : 0,
+            pointerEvents: height ? "auto" : "none",
+          },
+        }),
+      !height && text,
     );
   };
 }

@@ -49,4 +49,4 @@ Everything in the post body, including text you append there, goes to the config
 
 ### X previews
 
-When you open an X preview, your browser asks X for the public post using its URL. The preview displays the post text and links, including links to media. Use **View on X** to open the original. If X is unavailable, the preview shows the matching archived text labeled **Archived copy**. Karakeep does not send your notes to X.
+When you open an X preview, your browser loads the official X widget with inline photos, videos and quoted posts. If the widget is blocked, the preview displays the text and links returned by X. Media streams from X and is not saved locally. If X is unavailable, the preview shows the matching archived text labeled **Archived copy**. Karakeep does not send your notes to X.

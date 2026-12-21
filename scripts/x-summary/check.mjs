@@ -47,7 +47,9 @@ for (const [pattern, start, end, result, selection] of [
 ]) {
   const files = globSync(pattern).filter((file) => {
     const source = readFileSync(file, "utf8");
-    return source.includes(start) && source.includes(xArchiveSummaryInput.toString());
+    return (
+      source.includes(start) && source.includes(xArchiveSummaryInput.toString())
+    );
   });
   assert.equal(
     files.length,
@@ -87,7 +89,7 @@ for (const pattern of [
   );
   assert.equal(files.length, 1, "Missing X preview in " + pattern);
   const source = readFileSync(files[0], "utf8");
-  assert.ok(source.includes(createXPreview.toString()));
+  assert.ok(source.includes(createXPreview.toString()), "Missing X media widget");
   assert.ok(source.includes(xArchiveSummaryInput.toString()));
   assert.match(
     source,
@@ -111,7 +113,8 @@ for (const pattern of [
 const Preview = createXPreview(
   {
     createElement: (tag, props, ...children) => ({ tag, props, children }),
-    useState: () => [null, () => {}],
+    useRef: () => ({ current: null }),
+    useState: (initial) => [initial ?? null, () => {}],
     useEffect: () => {},
   },
   xArchiveSummaryInput,
@@ -122,4 +125,10 @@ assert.match(offline(note), /Archived copy/);
 assert.match(offline(note), /Benchmarking OCR tools/);
 assert.doesNotMatch(offline("private note"), /private note/);
 assert.ok(createXPreview.toString().includes("https://publish.x.com/oembed"));
-console.log("X preview fallback verified");
+assert.match(offline(note), /"tag":"iframe"/);
+assert.ok(
+  createXPreview
+    .toString()
+    .includes("https://platform.twitter.com/embed/Tweet.html"),
+);
+console.log("X widget and preview fallback verified");
