@@ -105,6 +105,10 @@ export class BareBookmark {
     return this.bareBookmark.id;
   }
 
+  get note() {
+    return this.bareBookmark.note;
+  }
+
   get createdAt() {
     return this.bareBookmark.createdAt;
   }

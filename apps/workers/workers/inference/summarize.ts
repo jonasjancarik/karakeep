@@ -15,12 +15,13 @@ import logger from "@karakeep/shared/logger";
 import { buildSummaryPrompt } from "@karakeep/shared/prompts.server";
 import { DequeuedJob } from "@karakeep/shared/queueing";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import { xArchiveSummaryInput } from "@karakeep/shared/xArchive";
 import { Bookmark } from "@karakeep/trpc/models/bookmarks";
 
 async function fetchBookmarkDetailsForSummary(bookmarkId: string) {
   const bookmark = await db.query.bookmarks.findFirst({
     where: eq(bookmarks.id, bookmarkId),
-    columns: { id: true, userId: true, type: true },
+    columns: { id: true, userId: true, type: true, note: true },
     with: {
       link: {
         columns: {
@@ -97,20 +98,21 @@ export async function runSummarization(
   if (bookmarkData.type === BookmarkTypes.LINK && bookmarkData.link) {
     const link = bookmarkData.link;
 
-    // Extract plain text content from HTML for summarization
-    let content =
-      (await Bookmark.getBookmarkPlainTextContent(link, bookmarkData.userId)) ??
-      "";
+    const archivedPost = xArchiveSummaryInput(link.url, bookmarkData.note);
+    if (archivedPost) {
+      textToSummarize = archivedPost;
+    } else {
+      const content =
+        (await Bookmark.getBookmarkPlainTextContent(link, bookmarkData.userId)) ??
+        "";
+      if (!link.description && !content) {
+        logger.info(
+          `[inference] No content found for link "${bookmarkId}". Skipping summary.`,
+        );
+        return;
+      }
 
-    if (!link.description && !content) {
-      // No content to infer from; skip summarization
-      logger.info(
-        `[inference] No content found for link "${bookmarkId}". Skipping summary.`,
-      );
-      return;
-    }
-
-    textToSummarize = `
+      textToSummarize = `
 Title: ${link.title ?? ""}
 Description: ${link.description ?? ""}
 Content: ${content}
@@ -118,6 +120,7 @@ Publisher: ${link.publisher ?? ""}
 Author: ${link.author ?? ""}
 URL: ${link.url ?? ""}
 `;
+    }
   } else {
     logger.warn(
       `[inference][${jobId}] Bookmark ${bookmarkId} (type: ${bookmarkData.type}) is not a LINK or TEXT type with content, or content is missing. Skipping summary.`,

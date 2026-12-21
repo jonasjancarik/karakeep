@@ -64,6 +64,7 @@ import { ANCHOR_TEXT_MAX_LENGTH } from "@karakeep/shared/utils/reading-progress-
 import { normalizeTagName } from "@karakeep/shared/utils/tag";
 import { getVectorStoreClient } from "@karakeep/shared/vectorStore";
 import type { VectorFilterQuery } from "@karakeep/shared/vectorStore";
+import { xArchiveSummaryInput } from "@karakeep/shared/xArchive";
 import { bookmarkCreationCounter } from "../stats";
 
 import type { AuthedContext } from "../index";
@@ -1526,15 +1527,13 @@ export const bookmarksAppRouter = router({
         });
       }
 
-      const content = await Bookmark.getBookmarkPlainTextContent(
-        bookmark,
-        ctx.user.id,
-      );
-
-      const bookmarkDetails = `
+      const archivedPost = xArchiveSummaryInput(bookmark.url, ctx.bookmark.note);
+      const bookmarkDetails =
+        archivedPost ??
+        `
 Title: ${bookmark.title ?? ""}
 Description: ${bookmark.description ?? ""}
-Content: ${content}
+Content: ${await Bookmark.getBookmarkPlainTextContent(bookmark, ctx.user.id)}
 Publisher: ${bookmark.publisher ?? ""}
 Author: ${bookmark.author ?? ""}
 `;

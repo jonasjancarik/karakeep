@@ -40,3 +40,9 @@ Everything in Karakeep starts as a bookmark. Here’s how the different types wo
 - **Screenshots & archives**: fallback when the original page changes or disappear.
 - **Uploaded files**: keep PDFs, notes, or supporting assets right with the link.
 - Manage attachments from the bookmark detail view: upload, download, or detach as needed.
+
+## Summaries for imported X posts
+
+For X likes and bookmarks saved with an archive note, automatic and manual summaries use the saved post text. This works even when X shows a sign-in page. The note must start with the import record and include a matching `Source:` URL followed by a blank line and the post. A publication date can appear before or after the source.
+
+Everything in the post body, including text you append there, goes to the configured AI provider when summarizing. Other notes are ignored.

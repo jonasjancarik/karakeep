@@ -1,5 +1,7 @@
 # Karakeep Project Overview
 
+For upgrades using the X archive patch, read [the X archive upgrade instructions](scripts/x-summary/README.md) first. Preserve the Compose startup check and verify the candidate image before stopping the live service.
+
 This document provides context about the Karakeep project for the different agents.
 
 ## Project Overview
