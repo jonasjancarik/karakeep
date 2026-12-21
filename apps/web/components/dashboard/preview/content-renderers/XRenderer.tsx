@@ -1,9 +1,14 @@
 import { MessageSquare } from "lucide-react";
-import { Tweet } from "react-tweet";
+import * as React from "react";
 
 import { BookmarkTypes, ZBookmark } from "@karakeep/shared/types/bookmarks";
 
+import { xArchiveSummaryInput } from "@karakeep/shared/xArchive";
+import { createXPreview } from "@karakeep/shared-react/xPreview";
+
 import { ContentRenderer } from "./types";
+
+const XPost = createXPreview(React, xArchiveSummaryInput);
 
 function extractTweetId(url: string): string | null {
   const patterns = [
@@ -42,7 +47,12 @@ function XRendererComponent({ bookmark }: { bookmark: ZBookmark }) {
   return (
     <div className="relative h-full w-full overflow-auto">
       <div className="flex justify-center p-4">
-        <Tweet id={tweetId} />
+        <XPost
+          key={tweetId}
+          id={tweetId}
+          url={bookmark.content.url}
+          note={bookmark.note}
+        />
       </div>
     </div>
   );

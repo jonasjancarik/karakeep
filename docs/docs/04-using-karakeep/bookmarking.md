@@ -46,3 +46,7 @@ Everything in Karakeep starts as a bookmark. Here’s how the different types wo
 For X likes and bookmarks saved with an archive note, automatic and manual summaries use the saved post text. This works even when X shows a sign-in page. The note must start with the import record and include a matching `Source:` URL followed by a blank line and the post. A publication date can appear before or after the source.
 
 Everything in the post body, including text you append there, goes to the configured AI provider when summarizing. Other notes are ignored.
+
+### X previews
+
+When you open an X preview, your browser asks X for the public post using its URL. The preview displays the post text and links, including links to media. Use **View on X** to open the original. If X is unavailable, the preview shows the matching archived text labeled **Archived copy**. Karakeep does not send your notes to X.

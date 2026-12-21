@@ -16,21 +16,110 @@ Benchmarking OCR tools`;
 const row = { type: "link", link: { url, description: "Log in" }, note };
 const AsyncFunction = (async () => {}).constructor;
 for (const [pattern, start, end, result, selection] of [
-  [dist + "inferenceWorker*.js", "const archivedPost =", "if (!textToSummarize)", "textToSummarize", "userId: true, note: true"],
-  [dist + "trpc*.js", "const archivedPost =", "if (!bookmarkDetails)", "bookmarkDetails", "type: true, note: true"],
-  [chunks + "*.js", "let archivedPost=", ";if(!n)throw", "n", "type:!0,note:!0"],
-  [chunks + "ssr/*.js", "let archivedPost=", ";if(!f)throw", "f", "type:!0,note:!0"],
+  [
+    dist + "inferenceWorker*.js",
+    "const archivedPost =",
+    "if (!textToSummarize)",
+    "textToSummarize",
+    "userId: true, note: true",
+  ],
+  [
+    dist + "trpc*.js",
+    "const archivedPost =",
+    "if (!bookmarkDetails)",
+    "bookmarkDetails",
+    "type: true, note: true",
+  ],
+  [
+    chunks + "*.js",
+    "let archivedPost=",
+    ";if(!n)throw",
+    "n",
+    "type:!0,note:!0",
+  ],
+  [
+    chunks + "ssr/*.js",
+    "let archivedPost=",
+    ";if(!f)throw",
+    "f",
+    "type:!0,note:!0",
+  ],
 ]) {
-  const files = globSync(pattern).filter((file) =>
-    readFileSync(file, "utf8").includes(xArchiveSummaryInput.toString()),
+  const files = globSync(pattern).filter((file) => {
+    const source = readFileSync(file, "utf8");
+    return source.includes(start) && source.includes(xArchiveSummaryInput.toString());
+  });
+  assert.equal(
+    files.length,
+    1,
+    "Missing or ambiguous X summary fix in " + pattern,
   );
-  assert.equal(files.length, 1, "Missing or ambiguous X summary fix in " + pattern);
   const source = readFileSync(files[0], "utf8");
   const a = source.indexOf(start);
   const b = source.indexOf(end, a);
-  assert.ok(a >= 0 && b > a && source.slice(0, a).includes(selection), files[0]);
-  const run = new AsyncFunction("bookmarkData", "bookmark", "s", "d",
-    source.slice(a, b) + ";return " + result);
-  assert.equal(await run(row, row, row, row), "Author: @example\nContent: Benchmarking OCR tools");
+  assert.ok(
+    a >= 0 && b > a && source.slice(0, a).includes(selection),
+    files[0],
+  );
+  const run = new AsyncFunction(
+    "bookmarkData",
+    "bookmark",
+    "s",
+    "d",
+    source.slice(a, b) + ";return " + result,
+  );
+  assert.equal(
+    await run(row, row, row, row),
+    "Author: @example\nContent: Benchmarking OCR tools",
+  );
   console.log("X summary verified", files[0]);
 }
+
+import { createXPreview } from "./xPreview.ts";
+import { basename } from "node:path";
+
+for (const pattern of [
+  "/app/apps/web/.next/static/chunks/x-preview-*.js",
+  chunks + "ssr/*.js",
+]) {
+  const files = globSync(pattern).filter((file) =>
+    readFileSync(file, "utf8").includes("const ArchiveXPost="),
+  );
+  assert.equal(files.length, 1, "Missing X preview in " + pattern);
+  const source = readFileSync(files[0], "utf8");
+  assert.ok(source.includes(createXPreview.toString()));
+  assert.ok(source.includes(xArchiveSummaryInput.toString()));
+  assert.match(
+    source,
+    /\.jsx\)\(ArchiveXPost,\{id:\w+,url:\w+\.content\.url,note:\w+\.note\}/,
+  );
+  if (pattern.includes("static/")) {
+    const manifests = globSync(
+      "/app/apps/web/.next/server/app/**/*client-reference-manifest.js",
+    );
+    assert.equal(
+      manifests.filter((p) =>
+        readFileSync(p, "utf8").includes(basename(files[0])),
+      ).length,
+      2,
+    );
+  }
+  console.log("X preview verified", files[0]);
+}
+
+// Exercise the offline render without network access or a browser.
+const Preview = createXPreview(
+  {
+    createElement: (tag, props, ...children) => ({ tag, props, children }),
+    useState: () => [null, () => {}],
+    useEffect: () => {},
+  },
+  xArchiveSummaryInput,
+);
+const offline = (text) =>
+  JSON.stringify(Preview({ url, note: text, id: "123" }));
+assert.match(offline(note), /Archived copy/);
+assert.match(offline(note), /Benchmarking OCR tools/);
+assert.doesNotMatch(offline("private note"), /private note/);
+assert.ok(createXPreview.toString().includes("https://publish.x.com/oembed"));
+console.log("X preview fallback verified");

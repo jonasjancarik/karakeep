@@ -25,36 +25,112 @@ function patch(pattern, marker, changes) {
 
 const dist = "/app/apps/workers/dist/";
 const linkColumns = "\n\t\t},\n\t\twith: {\n\t\t\tlink: { columns: {";
-patch(dist + "inferenceWorker*.js", "const textToSummarize = buildSummarizationInput", [
-  ["userId: true,\n\t\t\ttype: true" + linkColumns,
-   "userId: true, note: true,\n\t\t\ttype: true" + linkColumns],
-  ["const linkPlainTextContent = bookmarkData.type",
-   "const archivedPost = bookmarkData.link && " + extractor +
-   "(bookmarkData.link.url,bookmarkData.note); const linkPlainTextContent = !archivedPost && bookmarkData.type"],
-  ["const textToSummarize = buildSummarizationInput",
-   "const textToSummarize = archivedPost ?? buildSummarizationInput"],
-]);
+patch(
+  dist + "inferenceWorker*.js",
+  "const textToSummarize = buildSummarizationInput",
+  [
+    [
+      "userId: true,\n\t\t\ttype: true" + linkColumns,
+      "userId: true, note: true,\n\t\t\ttype: true" + linkColumns,
+    ],
+    [
+      "const linkPlainTextContent = bookmarkData.type",
+      "const archivedPost = bookmarkData.link && " +
+        extractor +
+        "(bookmarkData.link.url,bookmarkData.note); const linkPlainTextContent = !archivedPost && bookmarkData.type",
+    ],
+    [
+      "const textToSummarize = buildSummarizationInput",
+      "const textToSummarize = archivedPost ?? buildSummarizationInput",
+    ],
+  ],
+);
 
 const withLink = ",\n\t\t\twith: {\n\t\t\t\tlink: { columns: {";
 patch(dist + "trpc*.js", "const bookmarkDetails = buildSummarizationInput", [
-  ["columns: { type: true }" + withLink, "columns: { type: true, note: true }" + withLink],
-  ["const linkPlainTextContent = bookmark.type",
-   "const archivedPost = bookmark.link && " + extractor +
-   "(bookmark.link.url,bookmark.note); const linkPlainTextContent = !archivedPost && bookmark.type"],
-  ["const bookmarkDetails = buildSummarizationInput",
-   "const bookmarkDetails = archivedPost ?? buildSummarizationInput"],
+  [
+    "columns: { type: true }" + withLink,
+    "columns: { type: true, note: true }" + withLink,
+  ],
+  [
+    "const linkPlainTextContent = bookmark.type",
+    "const archivedPost = bookmark.link && " +
+      extractor +
+      "(bookmark.link.url,bookmark.note); const linkPlainTextContent = !archivedPost && bookmark.type",
+  ],
+  [
+    "const bookmarkDetails = buildSummarizationInput",
+    "const bookmarkDetails = archivedPost ?? buildSummarizationInput",
+  ],
 ]);
 
 const chunks = "/app/apps/web/.next/server/chunks/";
-const query = "columns:{type:!0},with:{link:{columns:{title:!0,description:!0,htmlContent:!0,contentAssetId:!0,publisher:!0,author:!0,url:!0}}";
+const query =
+  "columns:{type:!0},with:{link:{columns:{title:!0,description:!0,htmlContent:!0,contentAssetId:!0,publisher:!0,author:!0,url:!0}}";
 for (const [dir, row, content, details] of [
   ["", "s", "i", "n"],
   ["ssr/", "d", "e", "f"],
 ]) {
   patch(chunks + dir + "*.js", "Nothing to summarize for this bookmark", [
     [query, query.replace("type:!0", "type:!0,note:!0")],
-    [`let ${content}=${row}.type===`,
-     `let archivedPost=${row}.link&&${extractor}(${row}.link.url,${row}.note),${content}=!archivedPost&&${row}.type===`],
-    [`??"":"",${details}=function(`, `??"":"",${details}=archivedPost??function(`],
+    [
+      `let ${content}=${row}.type===`,
+      `let archivedPost=${row}.link&&${extractor}(${row}.link.url,${row}.note),${content}=!archivedPost&&${row}.type===`,
+    ],
+    [
+      `??"":"",${details}=function(`,
+      `??"":"",${details}=archivedPost??function(`,
+    ],
   ]);
+}
+
+// Replace only the X renderer, leaving other preview modes intact.
+import { createHash } from "node:crypto";
+import { basename, dirname } from "node:path";
+import { renameSync } from "node:fs";
+import { createXPreview } from "./xPreview.ts";
+
+const next = "/app/apps/web/.next/";
+for (const [dir, react, jsx, tweet, bookmark, id, register] of [
+  ["static/chunks/", "a", "r", "rO", "e", "t", "eY"],
+  ["server/chunks/ssr/", "d", "c", "cG", "a", "b", "aZ"],
+]) {
+  const marker = register + '.register({id:"x",name:"X (Twitter)"';
+  const pattern = next + dir + "*.js";
+  const factory =
+    "const ArchiveXPost=(" +
+    createXPreview.toString() +
+    ")(" +
+    react +
+    "," +
+    extractor +
+    ");";
+  patch(pattern, marker, [
+    ["," + marker, ";" + factory + marker],
+    [
+      `(0,${jsx}.jsx)(${tweet},{id:${id}})`,
+      `(0,${jsx}.jsx)(ArchiveXPost,{id:${id},url:${bookmark}.content.url,note:${bookmark}.note},${id})`,
+    ],
+  ]);
+  if (dir !== "static/chunks/") continue;
+  // Next serves immutable chunks. Give modified bytes a new URL in both routes.
+  const file = globSync(pattern).find((path) =>
+    readFileSync(path, "utf8").includes(marker),
+  );
+  const hash = createHash("sha256")
+    .update(readFileSync(file))
+    .digest("hex")
+    .slice(0, 20);
+  const name = "x-preview-" + hash + ".js";
+  let references = 0;
+  for (const manifest of globSync(
+    next + "server/app/**/*client-reference-manifest.js",
+  )) {
+    const source = readFileSync(manifest, "utf8");
+    if (!source.includes(basename(file))) continue;
+    writeFileSync(manifest, source.replaceAll(basename(file), name));
+    references++;
+  }
+  if (references !== 2) throw Error("Review preview chunk references");
+  renameSync(file, dirname(file) + "/" + name);
 }
